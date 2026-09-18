@@ -20,7 +20,16 @@ namespace Andy.FlacHash.IO
             if (sourceFile.Exists == false)
                 throw new InputFileNotFoundException(sourceFile.FullName);
 
-            var stream = new ProgressReportingReadOnlyFileStream(sourceFile.FullName);
+            ProgressReportingReadOnlyFileStream stream;
+            try
+            {
+                stream = new ProgressReportingReadOnlyFileStream(sourceFile.FullName);
+            }
+            // Anything this call can fail with is a failure to open the file; an argument exception is a bug of mine - hence no exception type conversion
+            catch (Exception e) when (e is not ArgumentException)
+            {
+                throw new InputReadingException(sourceFile.FullName, e);
+            }
 
             stream.BytesRead += new BytesReadHandler(progressReporter.Report);
 

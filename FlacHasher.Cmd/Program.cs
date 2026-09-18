@@ -136,7 +136,8 @@ namespace Andy.FlacHash.Application.Cmd
 
                 return (int)ReturnValue.ExecutionFailure;
             }
-            catch (FlacHash.Audio.IOException e)
+            // Both are a failure to reading input on this application's end, as opposed to decoder failing to process it
+            catch (Exception e) when (e is FlacHash.Audio.InputFileNotFoundException or FlacHash.Audio.InputReadingException)
             {
                 WriteUserLine(e.Message);
                 return (int)ReturnValue.InputReadingFailure;
