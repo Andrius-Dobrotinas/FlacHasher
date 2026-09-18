@@ -14,14 +14,24 @@ namespace Andy.ExternalProcess
         }
 
         public ExecutionWithExitCodeException(int exitCode, string processErrorOutput, bool isProcessOutputCaptured)
-            : this($"The process exited with code {exitCode}", exitCode, processErrorOutput, isProcessOutputCaptured)
+            : this(exitCode, detail: null, processErrorOutput: processErrorOutput, isProcessOutputCaptured: isProcessOutputCaptured)
         {
         }
 
-        protected ExecutionWithExitCodeException(string message, int exitCode, string processErrorOutput, bool isProcessOutputCaptured)
-            : base(message, processErrorOutput, isProcessOutputCaptured)
+        /// <param name="detail">What this particular failure was. The exit code is stated by this class, so it must not be repeated here.</param>
+        protected ExecutionWithExitCodeException(int exitCode, string detail, string processErrorOutput, bool isProcessOutputCaptured)
+            : base(BuildMessage(exitCode, detail), processErrorOutput, isProcessOutputCaptured)
         {
             ExitCode = exitCode;
+        }
+
+        static string BuildMessage(int exitCode, string detail)
+        {
+            var exitCodeStatement = $"The process exited with code {exitCode}";
+
+            return string.IsNullOrEmpty(detail)
+                ? exitCodeStatement
+                : $"{exitCodeStatement}. {detail}";
         }
     }
 }

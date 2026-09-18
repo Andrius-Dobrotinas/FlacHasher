@@ -9,7 +9,7 @@ namespace Andy.ExternalProcess
     public class PrematureExitException : ExecutionWithExitCodeException
     {
         public PrematureExitException(int exitCode, string processErrorOutput, bool isProcessOutputCaptured)
-            : base($"The process stopped reading the input before all of it had been written and exited with code {exitCode}. The result is not complete and may be corrupt.", exitCode, processErrorOutput, isProcessOutputCaptured)
+            : base(exitCode, "It stopped reading the input before all of it had been written. The result is not complete and may be corrupt.", processErrorOutput, isProcessOutputCaptured)
         {
         }
     }

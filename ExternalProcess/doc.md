@@ -68,7 +68,9 @@ This is what makes a 100 ms delay land on different sides of the same race on th
 - `RunAndReadOutput` returns a `ProcessOutputStream` right away, without waiting for the process to write anything. Only a failure to start the process (`LaunchException`) is thrown from the call itself; everything else the run can end in surfaces later, out of reading that stream.
 - Reading the returned stream is what drives the run: a `Read` call returning `0` is conclusive - a failing run throws out of that very call instead of returning `0`, so there is never a `0` a caller needs to double-check with another read. That check only happens once a `Read` call actually reaches end of stream; a caller that stops reading after the process has already finished sees nothing until it reads again, however long that takes.
 - `Close`/`Dispose` on the stream is always quiet. If the run is still going, closing it cancels the run, waits for the process to actually be gone, and only then releases this end of the pipe. Safe to call more than once.
-- `ProcessOutputStream` rethrows `ExecutionException` as `Audio.IOException`, with the original exception preserved.
+- Everything a run can fail with is an `ExecutionException` subtype carrying `ProcessErrorOutput` and `IsProcessOutputCaptured`. Translating those into whatever a consumer's own layer speaks in is the consumer's business — this library knows nothing about who is calling it.
+- **The exit code is stated in the message once, by `ExecutionWithExitCodeException` itself.** Subtypes hand it only their own detail and never repeat the code; nobody downstream appends it either, since it is already in the words as well as in `ExitCode`.
+- **`ProcessErrorOutput` is never part of a message.** It is the process' own account, arbitrarily long and usually multi-line, so a caller that wants it reads it off the exception and presents it separately.
 
 ---
 

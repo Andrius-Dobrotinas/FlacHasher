@@ -124,13 +124,13 @@ namespace Andy.FlacHash.Application.Cmd
                 WriteUserLine(e.Message);
                 return (int)ReturnValue.ConfigurationError;
             }
-            catch (FlacHash.Audio.DecoderException e)
+            catch (FlacHash.Audio.GenericDecoderException e)
             {
-                WriteUserLine($"Audio decoding failed: {DecoderExceptionReporting.GetFailureMessage(e)}");
+                WriteUserLine(e.Message);
 
                 // With the process' own output already relayed to the console, it has already been seen as it happened
-                if (!showProcessRealtimeOutput)
-                    WriteUserLine($"Decoder output:\n{e.ActualException.ProcessErrorOutput}");
+                if (e is FlacHash.Audio.DecoderException processFailure && !showProcessRealtimeOutput)
+                    WriteUserLine($"Decoder output:\n{processFailure.ActualException.ProcessErrorOutput}");
 
                 WriteUserLine($"Possible reasons: {DecoderExceptionReporting.GetPossibleReason(e)}");
 

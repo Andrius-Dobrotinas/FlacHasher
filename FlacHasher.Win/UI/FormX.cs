@@ -603,12 +603,12 @@ namespace Andy.FlacHash.Application.Win.UI
         {
             finishedWithErrors = true;
 
-            if (exception is DecoderException decoderException)
+            if (exception is GenericDecoderException decoderException)
             {
-                LogMessage($"Error processing file: {file.Name}", DecoderExceptionReporting.GetFailureMessage(decoderException));
+                LogMessage($"Error processing file: {file.Name}", decoderException.Message);
 
-                if (!settings.ShowProcessWindowWithOutput)
-                    LogMessage($"Decoder output:\n{decoderException.ActualException.ProcessErrorOutput}");
+                if (decoderException is DecoderException processFailure && !settings.ShowProcessWindowWithOutput)
+                    LogMessage($"Decoder output:\n{processFailure.ActualException.ProcessErrorOutput}");
                 
                 LogMessage($"Possible reasons: {DecoderExceptionReporting.GetPossibleReason(decoderException)}");
             }
