@@ -87,7 +87,11 @@ namespace Andy.FlacHash.Application.Cmd
                             ? HashMatch.NotFound
                             : HashMatch.Error;
                     results.Add(new KeyValuePair<FileInfo, HashMatch>(hashingResult.File, result));
-                    Console.WriteLine($"{hashingResult.File.Name} => Error: {hashingResult.Exception.Message}");
+
+                    var resultLine = $"{hashingResult.File.Name} => {HashMatchValueFormatter.GetString(result)}";
+                    Console.WriteLine(result == HashMatch.Error
+                        ? $"{resultLine}: {hashingResult.Exception.Message}"
+                        : resultLine);
                 }
 
                 //so it doesn't go back to the enumerator, which would result in launching decoding the next file

@@ -477,12 +477,14 @@ namespace Andy.FlacHash.Application.Win.UI
 
                         list_verification_results.SetData(hashingResult.File, isMatch ? HashMatch.Match : HashMatch.NoMatch);
                     }
+                    // A file that goes missing mid-run is reported the same as one already found missing before it started
+                    else if (hashingResult.Exception is InputFileNotFoundException)
+                    {
+                        list_verification_results.SetData(hashingResult.File, HashMatch.NotFound);
+                    }
                     else
                     {
-                        var result = (hashingResult.Exception is InputFileNotFoundException)
-                            ? HashMatch.NotFound
-                            : HashMatch.Error;
-                        list_verification_results.SetData(hashingResult.File, result);
+                        list_verification_results.SetData(hashingResult.File, HashMatch.Error);
 
                         ReportExecutionError(hashingResult.Exception, hashingResult.File);
                     }
