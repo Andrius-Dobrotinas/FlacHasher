@@ -126,7 +126,7 @@ namespace Andy.FlacHash.Application.Cmd
             }
             catch (LaunchException e)
             {
-                WriteUserLine($"The decoder \"{settings.DecoderExe}\" could not be started. {e.Message}");
+                WriteUserLine(DecoderExceptionReporting.GetLaunchFailureMessage(e, settings.DecoderExe));
                 return (int)ReturnValue.DecoderLaunchFailure;
             }
             catch (FlacHash.Audio.GenericDecoderException e)

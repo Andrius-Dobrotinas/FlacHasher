@@ -15,5 +15,8 @@ namespace Andy.FlacHash.Application.Audio
             PrematureExitException _ => "the decoder is misconfigured/using incorrect parameters, or the input file is corrupt.",
             _ => "the file may be corrupt, wrong format or decoder is misconfigured/incorrect parameters."
         };
+
+        public static string GetLaunchFailureMessage(LaunchException exception, string decoder) =>
+            $"The decoder \"{decoder}\" could not be started. {exception.Message}";
     }
 }

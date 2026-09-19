@@ -5,6 +5,7 @@ using Andy.FlacHash.Hashfile.Read;
 using Andy.FlacHash.Hashing;
 using Andy.FlacHash.Verification;
 using Andy.IO;
+using Andy.ExternalProcess;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -648,7 +649,10 @@ namespace Andy.FlacHash.Application.Win.UI
 
         void ShowFatalOperationError(Exception e)
         {
-            LogMessage($"Error processing file(s)", e.Message);
+            var detail = e is LaunchException launchException
+                ? DecoderExceptionReporting.GetLaunchFailureMessage(launchException, DecoderProfile.Decoder)
+                : e.Message;
+            LogMessage($"Error processing file(s)", detail);
             MessageBox.Show($"Operation failed. See the error log", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
