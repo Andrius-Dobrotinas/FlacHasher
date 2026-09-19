@@ -18,6 +18,8 @@ namespace Andy.FlacHash.Application.Audio
         /// </summary>
         public const int UseDefaultSize = 0;
 
+        public const int DefaultInfoOutputSizeKb = ProcessRunner.DefaultMaxErrorOutputBytes / 1024;
+
         public static ProcessRunner Build(ApplicationSettings settings, bool showProcessOutput)
         {
             return new ProcessRunner(
