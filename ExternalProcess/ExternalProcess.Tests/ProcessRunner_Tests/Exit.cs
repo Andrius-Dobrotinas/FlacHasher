@@ -96,7 +96,6 @@ namespace Andy.ExternalProcess.ProcessRunner_Tests
 
             Assert.IsInstanceOf<System.ComponentModel.Win32Exception>(exception.InnerException);
             Assert.AreEqual(exception.InnerException.Message, exception.Message);
-            Assert.False(exception.IsProcessOutputCaptured);
         }
     }
 }

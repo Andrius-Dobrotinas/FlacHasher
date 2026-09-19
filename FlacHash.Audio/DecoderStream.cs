@@ -55,6 +55,11 @@ namespace Andy.FlacHash.Audio
             {
                 throw;
             }
+            catch (LaunchException)
+            {
+                // A launch failure can't reach here today (the process is started eagerly, before this stream exists), but if that ever changes, it must not be swallowed as a per-file GenericDecoderException
+                throw;
+            }
             catch (ExecutionException e)
             {
                 throw new DecoderException(e);

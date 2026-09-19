@@ -9,6 +9,7 @@
         NoFilesToProcess = 3,
         Cancellation = 9,
         ExecutionFailure = 10,
+        DecoderLaunchFailure = 19,
         InputReadingFailure = 20,
         SettingsReadingFailure = 30,
         ConfigurationError = 31

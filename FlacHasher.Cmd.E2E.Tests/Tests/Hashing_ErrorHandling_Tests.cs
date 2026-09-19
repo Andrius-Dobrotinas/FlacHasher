@@ -32,7 +32,7 @@ namespace Andy.FlacHash.Application.Cmd.E2E
         }
 
         [Test]
-        public async Task Hashing_a_file__that_does_not_exist__exits_with_error__reports_why()
+        public async Task Hashing_a_file__that_does_not_exist__exits_with_error__reports_the_reason()
         {
             var inputFile = new FileInfo(Path.Combine(workingDirectory.FullName, "no-such-file.flac"));
 
@@ -93,7 +93,7 @@ namespace Andy.FlacHash.Application.Cmd.E2E
         }
 
         [TestCaseSource(nameof(GetUnhashableFileCases))]
-        public async Task Hashing_a_file__that_is_not_valid__produces_no_hash__exits_with_error__and_tells_the_user_why(Func<DirectoryInfo, FileInfo> getInputFile)
+        public async Task Hashing_a_file__that_is_not_valid__produces_no_hash__exits_with_error__and_tells_the_reason(Func<DirectoryInfo, FileInfo> getInputFile)
         {
             var result = await RunHashing(getInputFile(workingDirectory), HashCommand.FlacStreamDecoderParams);
 
@@ -125,6 +125,23 @@ namespace Andy.FlacHash.Application.Cmd.E2E
                 result.StdErr.Should().ContainEquivalentOf($"exited with code {decoderExitCode}", "the decoder's exit code has to be relayed to the user");
                 result.StdErr.Should().Contain(decoderErrorMessage, "the decoder's error output has to be relayed to the user");
                 result.ExitCode.Should().Be(10, "Indicates audio decoder error");
+            });
+        }
+
+        [Test]
+        public async Task Hashing_a_file__when_the_decoder_cannot_be_started__exits_with_error__and_names_the_decoder()
+        {
+            var decoder = WriteUnusableDecoderFile(workingDirectory, "unusable-decoder-single.exe");
+            var inputFile = GetAsset(goodFiles[0].FileName);
+
+            var arguments = HashCommand.Arguments(inputFile, decoder, "MD5", HashCommand.FlacStreamDecoderParams);
+            var result = await App.RunRaw(workingDirectory, arguments);
+
+            Assert.Multiple(() =>
+            {
+                result.StdOut.Should().BeEmpty("no hash can be calculated when the decoder itself could not be started");
+                result.StdErr.Should().Contain(decoder.FullName, "the user has to be told which decoder could not be started");
+                result.ExitCode.Should().Be(19, "Indicates a failure to launch the decoder");
             });
         }
 
@@ -283,6 +300,18 @@ namespace Andy.FlacHash.Application.Cmd.E2E
             var file = new FileInfo(Path.Combine(directory.FullName, "not-audio.flac"));
 
             File.WriteAllText(file.FullName, "This is not audio");
+
+            return file;
+        }
+
+        /// <summary>
+        /// Plain text, not marked executable: Process.Start fails on both platforms (bad EXE format on Windows, permission denied on Linux).
+        /// </summary>
+        static FileInfo WriteUnusableDecoderFile(DirectoryInfo directory, string fileName)
+        {
+            var file = new FileInfo(Path.Combine(directory.FullName, fileName));
+
+            File.WriteAllText(file.FullName, "not an executable");
 
             return file;
         }

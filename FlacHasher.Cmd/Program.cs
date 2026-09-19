@@ -124,6 +124,11 @@ namespace Andy.FlacHash.Application.Cmd
                 WriteUserLine(e.Message);
                 return (int)ReturnValue.ConfigurationError;
             }
+            catch (LaunchException e)
+            {
+                WriteUserLine($"The decoder \"{settings.DecoderExe}\" could not be started. {e.Message}");
+                return (int)ReturnValue.DecoderLaunchFailure;
+            }
             catch (FlacHash.Audio.GenericDecoderException e)
             {
                 WriteUserLine(e.Message);

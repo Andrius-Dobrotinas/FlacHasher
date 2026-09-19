@@ -133,6 +133,17 @@ namespace Andy.FlacHash.Audio
         }
 
         [Test]
+        public void Read__When_TheSourceStream_Throws_A_LaunchException__Must_Rethrow_It_Without_Wrapping()
+        {
+            var thrownBySource = new LaunchException(new InvalidOperationException("simulated launch failure"));
+            var target = Stream_Throwing_On_Read(thrownBySource);
+
+            Action act = () => target.Read(new byte[1], 0, 1);
+
+            act.Should().Throw<LaunchException>().Which.Should().BeSameAs(thrownBySource);
+        }
+
+        [Test]
         public void Dispose__Must_Dispose_TheSourceStream()
         {
             var source = new Mock<Stream>();
@@ -438,6 +449,7 @@ namespace Andy.FlacHash.Audio
             yield return RethrownCase(new OperationCanceledException());
             // A subclass of OperationCanceledException: proves the catch-clause order doesn't wrap cancellation
             yield return RethrownCase(new TaskCanceledException());
+            yield return RethrownCase(new LaunchException(new InvalidOperationException("simulated launch failure")));
         }
 
         static TestCaseData ExceptionCase(Exception thrownBySource, Type expectedExceptionType, string distinguisher = null)
