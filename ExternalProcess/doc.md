@@ -58,7 +58,7 @@ This is what makes a 100 ms delay land on different sides of the same race on th
 ### Error output capturing
 
 - Retention is **bounded, keeping the tail**: errors land at the end, progress spam at the front. Draining continues past the cap, discarding oldest, so the child never blocks on a full pipe.
-- Setting **`DecoderInfoOutputMaxSizeKb`** controls the lenght of captured std-err (64 kb default). `-1` means no limit. `0` means use the default. Any other negative is rejected as invalid.
+- Setting **`DecoderInfoOutputMaxSizeKb`** controls the length of captured std-err (64 kb default). `-1` means no limit. `0` means use the default. Any other negative is rejected as invalid.
 - **Before throwing, the runner gives the error output reader a moment to finish, but not forever** — it waits up to `exitTimeoutMs` (the same setting as the exit allowance; there is no separate one), then takes whatever is in the buffer and carries on. A stderr read that never returns cannot hang the caller.
 - On a partial capture, `IsProcessOutputCaptured` stays **`true`**. The flag answers "was stderr redirected at all", which is what the CLI branches on, and truncated output beats none.
 
