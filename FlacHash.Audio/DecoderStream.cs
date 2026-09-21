@@ -75,9 +75,12 @@ namespace Andy.FlacHash.Audio
             throw new NotImplementedException();
         }
 
+        /// <summary>
+        /// There is nothing to flush on a read-only stream, and a caller passing one on to something that flushes
+        /// what it's given has done nothing wrong.
+        /// </summary>
         public override void Flush()
         {
-            throw new NotImplementedException();
         }
     }
 }
