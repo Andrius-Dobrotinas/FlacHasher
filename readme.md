@@ -1,12 +1,12 @@
-## Contents
+## Table of Contents
 - [Cross-platform Unit Tests](#cross-platform-unit-tests)
 - [End-to-End Tests](#end-to-end-tests)
-    - [Sample Audio Files](#sample-audio-files)
+  - [Sample Audio Files](#sample-audio-files)
 - [How it works](#how-it-works)
-    - [printProcessProgress](#printprocessprogress)
+  - [printProcessProgress](#printprocessprogress)
 - [Code](#code)
-    - [Settings / Parameters](#settings--parameters)
-    - [External Process (Decoder) Execution](#external-process-decoder-execution)
+  - [Settings / Parameters](#settings--parameters)
+  - [External Process (Decoder) Execution](#external-process-decoder-execution)
 
 ## Cross-platform Unit Tests
 - *Tailored for quick re-runs locally*. I need to run them locally without having to copy them into the Docker-container and rebuild that every time the source code changes -- for speed. Therefore:
