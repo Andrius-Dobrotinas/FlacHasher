@@ -351,13 +351,13 @@ namespace Andy.FlacHash.Audio
         }
 
         [Test]
-        public void Flush__Must_Throw_NotImplementedException_And_Not_Touch_TheSourceStream()
+        public void Flush__Must_Be_Quiet_And_Not_Touch_TheSourceStream()
         {
             var source = new Mock<Stream>();
             var target = new DecoderStream(source.Object);
 
             Action act = () => target.Flush();
-            act.Should().Throw<NotImplementedException>();
+            act.Should().NotThrow();
             source.VerifyNoOtherCalls();
         }
 

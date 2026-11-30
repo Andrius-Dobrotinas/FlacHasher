@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 namespace Andy.ExternalProcess
 {
     /// <summary>
-    /// Runs an external process and hands back its stanrdard-output as a live <see cref="ProcessOutputStream"/>.
-    /// Optionally captures the process's standard-error (<see cref="showProcessOutput"/>) and includes that in exceptions.
+    /// Runs an external process and hands back its standard-output as a live <see cref="ProcessOutputStream"/>.
+    /// Optionally captures the process's standard-error (<c>showProcessOutput</c>) and includes that in exceptions.
     /// Throws <see cref="LaunchException"/> when the process cannot be launched and stream cannot be created.
     /// For everything else, exceptions are thrown out of the returned stream.
     /// </summary>
@@ -18,14 +18,14 @@ namespace Andy.ExternalProcess
     /// The following exceptions can be thrown:
     /// <list type="number">
     /// <item>cancellation requested by the caller - <see cref="OperationCanceledException"/>;</item>
-    /// <item>timed out (<see cref="timeoutMs"/>), killed before stdout EOF, output unusable - <see cref="ProcessTimeoutException"/>;</item>
-    /// <item>Stdout EOF reached but the process won't exit (after a <see cref="exitTimeoutMs"/>) - <see cref="ProcessNotRespondingException"/>;</item>
+    /// <item>timed out (<c>timeoutMs</c>), killed before stdout EOF, output unusable - <see cref="ProcessTimeoutException"/>;</item>
+    /// <item>Stdout EOF reached but the process won't exit (after a <c>exitTimeoutMs</c>) - <see cref="ProcessNotRespondingException"/>;</item>
     /// <item>process exited with a non-zero exit code - <see cref="ExecutionWithExitCodeException"/>, carrying the exit code;</item>
     /// <item>exited with <c>0</c> before data was fully written to stdin - <see cref="PrematureExitException"/>;
     /// reached only once every check above has passed, since every kill breaks the input pipe as well.</item>
     /// </list>
     /// - Disposing of the stream before the run is over results in the process to be stopped and doesn't produce an error.
-    /// - Captured stderr is bounded and keeps the tail (<see cref="maxErrorOutputBytes"/>), draining continuously so a full pipe never stalls the process;
+    /// - Captured stderr is bounded and keeps the tail (<c>maxErrorOutputBytes</c>), draining continuously so a full pipe never stalls the process;
     /// </remarks>
     public class ProcessRunner : IIOProcessRunner, IOutputOnlyProcessRunner
     {
@@ -55,7 +55,7 @@ namespace Andy.ExternalProcess
             return timeoutSec == NoTimeoutValue ? NoTimeoutValue : timeoutSec * 1000;
         }
 
-        /// <param name="timeoutMs">If a process doesn't finish within a given time (in milliseconds), it will be termined without returning any result. <see cref="NoTimeoutValue"/> for no timeout</param>
+        /// <param name="timeoutMs">If a process doesn't finish within a given time (in milliseconds), it will be terminated without returning any result. <see cref="NoTimeoutValue"/> for no timeout</param>
         /// <param name="exitTimeoutMs">Time to wait (in milliseconds) for the process to exit after all of its stdout has been read. Shouldn't be a large value because most processes exit right after finishing to write to stdout.</param>
         /// <param name="startWaitMs">Time to wait (in milliseconds) before starting interacting with the process' std streams.
         /// Sometimes (depending on the speed of the computer?) it doesn't have std streams available right away, which results in "Pipe ended" error.

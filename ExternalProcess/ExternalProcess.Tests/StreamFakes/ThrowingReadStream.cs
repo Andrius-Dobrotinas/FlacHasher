@@ -6,7 +6,7 @@ namespace Andy.ExternalProcess
 {
     /// <summary>
     /// Throws on a specified read - to emulate a stream that fails unexpectedly while being read.
-    /// <paramref name="readsBeforeThrowing"/> and <paramref name="maxReadSize"/> specify which read to throw on
+    /// <c>readsBeforeThrowing</c> and <c>maxReadSize</c> specify which read to throw on
     /// so that some of the source has come through by the time it happens.
     /// </summary>
     class ThrowingReadStream : MemoryStream

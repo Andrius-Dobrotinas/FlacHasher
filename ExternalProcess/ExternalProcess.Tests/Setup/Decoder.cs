@@ -22,6 +22,11 @@ namespace Andy.ExternalProcess
         /// </summary>
         public const int StartWaitMs = 0;
 
+        /// <summary>
+        /// For a run that's made to overrun its allowance: short, so the timeout doesn't keep the test waiting.
+        /// </summary>
+        public const int ShortTimeoutSec = 1;
+
         public static ProcessOutputStream Run(
             DecoderArgs arguments,
             int timeoutSec = NoTimeout,
