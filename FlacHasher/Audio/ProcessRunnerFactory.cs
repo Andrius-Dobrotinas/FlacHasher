@@ -20,6 +20,11 @@ namespace Andy.FlacHash.Application.Audio
 
         public const int DefaultInfoOutputSizeKb = ProcessRunner.DefaultMaxErrorOutputBytes / 1024;
 
+        /// <summary>
+        /// The largest size that still fits in an int once converted to bytes: 2,097,151 KiB, just under 2 GiB.
+        /// </summary>
+        public const int MaxInfoOutputSizeKb = int.MaxValue / 1024;
+
         public static ProcessRunner Build(ApplicationSettings settings, bool showProcessOutput)
         {
             return new ProcessRunner(
@@ -38,8 +43,8 @@ namespace Andy.FlacHash.Application.Audio
             if (maxSizeKb == UseDefaultSize)
                 return ProcessRunner.DefaultMaxErrorOutputBytes;
 
-            if (maxSizeKb < 0)
-                throw new ConfigurationException($"{nameof(ApplicationSettings.DecoderInfoOutputMaxSizeKb)} has to be a size in kibibytes, or {NoLimit} for no limit. Given: {maxSizeKb}");
+            if (maxSizeKb < 0 || maxSizeKb > MaxInfoOutputSizeKb)
+                throw new ConfigurationException($"{nameof(ApplicationSettings.DecoderInfoOutputMaxSizeKb)} has to be a size in kibibytes, no more than {MaxInfoOutputSizeKb}, or {NoLimit} for no limit. Given: {maxSizeKb}");
 
             return maxSizeKb * 1024;
         }

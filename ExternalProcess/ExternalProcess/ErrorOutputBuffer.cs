@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Andy.ExternalProcess
@@ -21,12 +22,18 @@ namespace Andy.ExternalProcess
 
         public ErrorOutputBuffer(int maxBytes)
         {
+            ThrowIfInvalidSize(maxBytes);
+
             if (maxBytes == Unbounded)
                 everything = new MemoryStream();
-            else if (maxBytes > 0)
-                ring = new byte[maxBytes];
             else
-                throw new ArgumentOutOfRangeException(nameof(maxBytes), maxBytes, $"Has to be a positive number of bytes, or {Unbounded} for no limit");
+                ring = new byte[maxBytes];
+        }
+
+        public static void ThrowIfInvalidSize(int maxBytes, [CallerArgumentExpression(nameof(maxBytes))] string paramName = null)
+        {
+            if (maxBytes != Unbounded && maxBytes <= 0)
+                throw new ArgumentOutOfRangeException(paramName, maxBytes, $"Has to be a positive number of bytes, or {Unbounded} for no limit");
         }
 
         public void Write(byte[] source, int count)

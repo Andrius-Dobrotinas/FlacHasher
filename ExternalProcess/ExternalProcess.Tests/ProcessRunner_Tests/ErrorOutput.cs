@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using System;
 using System.Linq;
 using System.Text;
 
@@ -79,6 +80,20 @@ namespace Andy.ExternalProcess.ProcessRunner_Tests
 
             // Roughly 4000 progress lines against a 2 KiB limit: without draining past it, the process would still be waiting
             Assert.AreEqual(TestPayload.LargeBytes, result);
+        }
+
+        /// <summary>
+        /// The buffer that uses this limit is only created after the process has started,
+        /// so a bad limit has to be rejected before that, or the process would be left running.
+        /// </summary>
+        [TestCase(0, TestName = "{m}(Zero - one below the smallest accepted size)")]
+        [TestCase(-2, TestName = "{m}(-2 - negative, but not -1, which means no limit)")]
+        public void When_TheLimit_IsNeither_Positive_Nor_Unbounded__Must_Reject_It_BeforeAnyProcess_IsStarted(int maxErrorOutputBytes)
+        {
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(
+                () => new ProcessRunner(Decoder.NoTimeout, Decoder.ExitTimeoutMs, Decoder.StartWaitMs, maxErrorOutputBytes, showProcessOutput: false));
+
+            Assert.AreEqual("maxErrorOutputBytes", exception.ParamName);
         }
 
         static int CountOccurrences(string text, string value)

@@ -64,8 +64,12 @@ namespace Andy.ExternalProcess
         /// <see cref="UnboundedErrorOutput"/> to keep all of it, at the cost of a buffer that grows with the run</param>
         /// <param name="showProcessOutput">When on, doesn't capture the process' stderror and therefore can't report errors - but the info is there for the user to see in the window.
         /// When off, captures stderr and includes in exceptions if the process fails</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxErrorOutputBytes"/> is neither positive nor <see cref="UnboundedErrorOutput"/>.</exception>
         public ProcessRunner(int timeoutMs, int exitTimeoutMs, int startWaitMs, int maxErrorOutputBytes, bool showProcessOutput)
         {
+            // The buffer is only created after the process has started, which is too late to find out the size is bad
+            ErrorOutputBuffer.ThrowIfInvalidSize(maxErrorOutputBytes);
+
             this.timeoutMs = timeoutMs;
             this.exitTimeoutMs = exitTimeoutMs;
             this.startWaitMs = startWaitMs;
