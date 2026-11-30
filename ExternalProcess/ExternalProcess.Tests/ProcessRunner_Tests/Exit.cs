@@ -30,6 +30,21 @@ namespace Andy.ExternalProcess.ProcessRunner_Tests
             Assert.AreEqual(exitCode, exception.ExitCode);
         }
 
+        /// <summary>
+        /// A failed run's end is that failure: a read past it must not pass for the clean end of stream a <c>0</c> stands for.
+        /// </summary>
+        [Test]
+        public void When_TheProcess_Exits_WithAnErrorCode__Reading_PastTheEnd_Must_KeepThrowing_TheSameException()
+        {
+            var outputStream = Decoder.Run(
+                DecoderArgs.Reading(TestPayload.SourceFile).ExitCode(3));
+
+            var exception = Assert.Throws<ExecutionWithExitCodeException>(() => Util.Read(outputStream));
+
+            Assert.AreSame(exception, Assert.Catch(() => outputStream.Read(new byte[1], 0, 1)));
+            Assert.AreSame(exception, Assert.Catch(() => outputStream.Read(new byte[1], 0, 1)));
+        }
+
         [Test]
         public void When_TheProcess_Exits_Successfully__Reading_TheWholeStream_Must_Not_Throw()
         {

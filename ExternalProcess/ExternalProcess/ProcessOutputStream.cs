@@ -11,7 +11,7 @@ namespace Andy.ExternalProcess
     /// readable as the process returns data.
     /// When the process finishes writing, subsequent reads return <c>0</c>-bytes.
     /// The process' exit code is checked only after reading the final chunk, which results in an exception if
-    /// the process exits with an error code or if other problems occur.
+    /// the process exits with an error code or if other problems occur - and the same exception is thrown again by every read after that.
     /// </summary>
     public class ProcessOutputStream : Stream
     {
@@ -36,7 +36,8 @@ namespace Andy.ExternalProcess
 
         /// <summary>
         /// Tells whether the stream has been fully read.
-        /// Every read from there on returns <c>0</c> without asking the process anything again - until the stream is disposed of.
+        /// Every read from there on gives the answer the final one did without asking the process anything again -
+        /// <c>0</c> for a successful run, the same exception for a failed one - until the stream is disposed of.
         /// </summary>
         public bool EndOfTheLine { get; private set; }
         public override bool CanRead => !isDisposed && outputStream.CanRead;
@@ -48,7 +49,8 @@ namespace Andy.ExternalProcess
         public override int ReadTimeout { get => outputStream.ReadTimeout; set => outputStream.ReadTimeout = value; }
 
         /// <summary>
-        /// When the output ends, returns <c>0</c> bytes, unless the process exited with an error code - in which case it throws an exception.
+        /// When the output ends, returns <c>0</c> bytes, unless the process exited with an error code - in which case it throws an exception,
+        /// and keeps throwing that same exception on every read after.
         /// Throws <see cref="ObjectDisposedException"/> once the stream has been disposed of; a read already under way by then reports the cancellation instead.
         /// </summary>
         public override int Read(byte[] buffer, int offset, int count)
@@ -56,7 +58,11 @@ namespace Andy.ExternalProcess
             ObjectDisposedException.ThrowIf(isDisposed, this);
 
             if (EndOfTheLine)
+            {
+                // The run is over by now, so this doesn't wait: a 0 past the end of a failed run would pass for a clean end
+                processTask.GetAwaiter().GetResult();
                 return 0;
+            }
 
             var readCount = ReadFromProcess(buffer, offset, count);
             if (readCount == 0)
