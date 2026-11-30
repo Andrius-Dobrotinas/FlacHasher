@@ -67,7 +67,8 @@ This is what makes a 100 ms delay land on different sides of the same race on th
 ## Contract
 - `RunAndReadOutput` returns a `ProcessOutputStream` right away, without waiting for the process to write anything. Only a failure to start the process (`LaunchException`) is thrown from the call itself; everything else the run can end in surfaces later, out of reading that stream.
 - Reading the returned stream is what drives the run: a `Read` call returning `0` is conclusive - a failing run throws out of that very call instead of returning `0`, so there is never a `0` a caller needs to double-check with another read. That check only happens once a `Read` call actually reaches end of stream; a caller that stops reading after the process has already finished sees nothing until it reads again, however long that takes.
-- `Close`/`Dispose` on the stream is always quiet. If the run is still going, closing it cancels the run, waits for the process to actually be gone, and only then releases this end of the pipe. Safe to call more than once.
+- `Close`/`Dispose` on the stream is always quiet. If the run is still going, closing it cancels the run, waits for the process to actually be gone, and only then releases this end of the pipe. A run that has already failed on its own with nobody reading (e.g. timed out) is no exception: how a run ended is reported only to a reader. Safe to call more than once.
+- **Once `Dispose` has returned, the stream is disposed of like any other .NET stream**: `CanRead` is `false` and reading throws `ObjectDisposedException`, whether or not the run was over. A read already under way when `Dispose` is called - or started while it's still tearing the run down - is part of that cancellation and gets `OperationCanceledException` instead.
 - `ProcessOutputStream` rethrows `ExecutionException` as `Audio.IOException`, with the original exception preserved.
 
 ---
@@ -106,6 +107,6 @@ An input smaller than the pipe buffer is a single write, and that write is the l
 
 Both platforms share the masking that made the Windows numbers useless: an undisposed stream is finalizable, so a collection landing inside the window reclaims exactly what is being counted. Linux shows 25 rather than the 90-odd three pipes per run would amount to, which is that masking at work. It is enough of a margin; on Windows it was not.
 
-A deterministic substitute does not hold up either: `CanRead` on the returned stream goes false after disposal on Windows and stays true on Linux.
+A deterministic substitute does not hold up either: `CanRead` on the returned stream reports the stream's own disposal, not whether the pipe underneath was let go of - and the pipe's own `CanRead` goes false after disposal on Windows but stays true on Linux.
 
 So no test asserts the releases. The only signal that separates them from their absence works on Linux alone, and a guard that covers one platform and not the other is not worth having: the work is done on Windows, so that is where a regression would be introduced, and that is exactly where such a test would say nothing.
