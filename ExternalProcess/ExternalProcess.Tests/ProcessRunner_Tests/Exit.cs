@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using System;
 using System.IO;
+using System.Threading;
 
 namespace Andy.ExternalProcess.ProcessRunner_Tests
 {
@@ -111,6 +112,30 @@ namespace Andy.ExternalProcess.ProcessRunner_Tests
 
             Assert.IsInstanceOf<System.ComponentModel.Win32Exception>(exception.InnerException);
             Assert.AreEqual(exception.InnerException.Message, exception.Message);
+        }
+
+        /// <summary>
+        /// The runner is responsible for disposing of the input stream it's given, even if the decoder never starts.
+        /// When hashing through stdin, that stream is the open audio file, and nobody else will close it.
+        /// </summary>
+        [Test]
+        public void When_TheExecutable_CannotBeRun__Must_DisposeOf_TheInputStream_ItWasGiven()
+        {
+            var missing = new FileInfo(
+                Path.Combine(Path.GetTempPath(), $"no-such-decoder-{Guid.NewGuid():N}.exe"));
+
+            var target = new ProcessRunner(Decoder.NoTimeout, Decoder.ExitTimeoutMs, Decoder.StartWaitMs, ProcessRunner.DefaultMaxErrorOutputBytes, showProcessOutput: false);
+
+            using (var inputClosed = new ManualResetEventSlim(false))
+            {
+                var input = new DisposeSignallingMemoryStream(TestPayload.Bytes, inputClosed);
+
+                Assert.Throws<LaunchException>(
+                    () => target.RunAndReadOutput(missing, Array.Empty<string>(), input));
+
+                // No need to wait: the stream gets disposed of before the exception is thrown
+                Assert.IsTrue(inputClosed.IsSet);
+            }
         }
     }
 }

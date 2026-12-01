@@ -133,9 +133,16 @@ namespace Andy.ExternalProcess
             {
                 process.Start();
             }
-            catch (Win32Exception e)
+            catch (Exception e)
             {
-                throw new LaunchException(e);
+                // The run never started, so nothing else will dispose of these
+                input?.Dispose();
+                process.Dispose();
+
+                if (e is Win32Exception)
+                    throw new LaunchException(e);
+
+                throw;
             }
 
             /* Only a process being fed has ever needed this: it's writing to a process that isn't ready to receive yet that fails.

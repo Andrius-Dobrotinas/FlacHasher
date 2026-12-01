@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -115,6 +116,33 @@ namespace Andy.ExternalProcess.Unit
 
                 Assert.Throws<ExecutionWithExitCodeException>(() => Util.Read(outputStream));
                 Assert.True(process.IsDisposedOf, "Still must dispose of the process");
+            }
+        }
+
+        /// <summary>
+        /// A real process that failed to start has no OS handle, so there's nothing to check to see whether it was disposed of.
+        /// That's why this uses a fake process, which records the Dispose call.
+        /// </summary>
+        [Test]
+        public void When_TheProcess_CannotBeStarted__Must_DisposeOf_It()
+        {
+            var target = TestRunner.WithTimeoutInSeconds(-1);
+
+            var process = new UnstartableProcessFake();
+
+            Assert.Throws<LaunchException>(() => target.GetOutputStream_WaitProcessExitInParallel(process));
+
+            Assert.True(process.IsDisposedOf);
+        }
+
+        /// <summary>
+        /// <see cref="Start"/> throws, the same way a real process does when its executable is missing.
+        /// </summary>
+        class UnstartableProcessFake : ExternalProcessFake
+        {
+            public override bool Start()
+            {
+                throw new Win32Exception(2, "The system cannot find the file specified");
             }
         }
     }

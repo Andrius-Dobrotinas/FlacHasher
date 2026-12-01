@@ -45,7 +45,7 @@ This is what makes a 100 ms delay land on different sides of the same race on th
 
 ## Process Runner Behavior
 
-- **If the decoder can't be started, `RunAndReadOutput` throws before it returns anything.** It starts the process on the calling thread and catches only that failure: a missing or unrunnable executable comes back as a `LaunchException` (message and `InnerException` taken straight from the `Win32Exception`) — not through the returned stream, because there isn't one yet.
+- **If the decoder can't be started, `RunAndReadOutput` throws before it returns anything.** It starts the process on the calling thread and catches only that failure: a missing or unrunnable executable comes back as a `LaunchException` (message and `InnerException` taken straight from the `Win32Exception`) — not through the returned stream, because there isn't one yet. The input stream is still disposed of before the exception is thrown, the same as at the end of a normal run.
 - `showProcessOutput: true` leaves `ProcessErrorOutput` null and `IsProcessOutputCaptured` false, and the child's stderr lands in the console it shares with its parent (my application).
 - **`exitTimeoutMs` (1000 ms default) only starts counting once the process has closed its standard output.** It is an allowance for winding down after the work is already done, in case a process stops responding once it has closed stdout. The same value is used for stderr reading, but it's a separate allowance. Both std-err reading and process exit get the same allowance each. `Teardown.cs` tests this.
 - **Holding stdout open and refusing to exit are separate failures and throw separately**: no EOF is the timeout's business, EOF-then-hang is the exit timeout's.
