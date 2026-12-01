@@ -13,12 +13,6 @@ namespace Andy.ExternalProcess.ProcessRunner_Tests
     {
         const string errorText = "The decoder didn't like that one bit";
 
-        /// <summary>
-        /// A Ctrl+C'd child reports the console-interrupt status on Windows and SIGINT's 128 + 2 on Unix.
-        /// Unix keeps only the low byte of an exit status, so the Windows value can't occur there at all.
-        /// </summary>
-        static int CtrlCExitCode => OperatingSystem.IsWindows() ? -1073741510 : 130;
-
         [TestCase(1)]
         [TestCase(42)]
         public void When_TheProcess_Exits_WithAnErrorCode__Reading_TheWholeStream_Must_Throw_ExecutionException_CarryingTheCode(int exitCode)
@@ -85,13 +79,13 @@ namespace Andy.ExternalProcess.ProcessRunner_Tests
         }
 
         /// <summary>
-        /// A cmd-line application relays a Ctrl+C to the process it spawned, which is a cancellation rather than a failure.
+        /// The process gets the user's Ctrl+C too (it shares the console with the cmd-line app), so it's a cancellation, not a failure.
         /// </summary>
         [Test]
         public void When_TheProcess_Exits_WithTheCtrlCCode__Reading_TheWholeStream_Must_Throw_OperationCanceledException()
         {
             var outputStream = Decoder.Run(
-                DecoderArgs.Reading(TestPayload.SourceFile).ExitCode(CtrlCExitCode));
+                DecoderArgs.Reading(TestPayload.SourceFile).ExitCode(Decoder.CtrlCExitCode));
 
             Assert.Throws<OperationCanceledException>(() => Util.Read(outputStream));
         }

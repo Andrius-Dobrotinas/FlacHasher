@@ -25,10 +25,10 @@ namespace Andy.FlacHash.IO
             {
                 stream = new ProgressReportingReadOnlyFileStream(sourceFile.FullName);
             }
-            // Anything this call can fail with is a failure to open the file; an argument exception is a bug of mine - hence no exception type conversion
+            // This only failes when opening the file; what's left is an ArgumentException (this code passed the wrong arguments - and that's not a runtime problem)
             catch (Exception e) when (e is not ArgumentException)
             {
-                throw new InputReadingException(sourceFile.FullName, e);
+                throw new InputReadingException(sourceFile, e);
             }
 
             stream.BytesRead += new BytesReadHandler(progressReporter.Report);

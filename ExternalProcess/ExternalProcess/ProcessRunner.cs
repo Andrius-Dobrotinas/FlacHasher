@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -17,8 +18,11 @@ namespace Andy.ExternalProcess
     /// <remarks>
     /// The following exceptions can be thrown:
     /// <list type="number">
-    /// <item>cancellation requested by the caller - <see cref="OperationCanceledException"/>;</item>
+    /// <item>cancellation requested by the caller, or the process exiting with the Ctrl+C exit code (it shares the console, so it gets the Ctrl+C too) - <see cref="OperationCanceledException"/>;</item>
     /// <item>timed out (<c>timeoutMs</c>), killed before stdout EOF, output unusable - <see cref="ProcessTimeoutException"/>;</item>
+    /// <item>the input couldn't be read part way through - <see cref="InputSourceException"/>, with the <see cref="IOException"/> as the inner exception
+    /// (any other exception from reading the input is rethrown as is). Goes before everything below: when the input fails, the process' stdin gets closed,
+    /// which to the process looks like a normal end of input, so whatever it does after that is not the actual problem;</item>
     /// <item>Stdout EOF reached but the process won't exit (after a <c>exitTimeoutMs</c>) - <see cref="ProcessNotRespondingException"/>;</item>
     /// <item>process exited with a non-zero exit code - <see cref="ExecutionWithExitCodeException"/>, carrying the exit code;</item>
     /// <item>exited with <c>0</c> before data was fully written to stdin - <see cref="PrematureExitException"/>;
@@ -42,6 +46,11 @@ namespace Andy.ExternalProcess
         /// Unix keeps only the low byte of an exit status, so the Windows value can never turn up there.
         /// </summary>
         private static int ExitCode_CtrlC => OperatingSystem.IsWindows() ? ExitCode_CtrlC_Windows : ExitCode_CtrlC_Unix;
+
+        /// <summary>
+        /// The size <see cref="Stream.CopyTo(Stream)"/> uses by default. Why it has to be at least this big is in doc.md.
+        /// </summary>
+        private const int InputCopyBufferSize = 81920;
 
         public const int NoTimeoutValue = -1;
         public const int UnboundedErrorOutput = ErrorOutputBuffer.Unbounded;
@@ -277,12 +286,36 @@ namespace Andy.ExternalProcess
             }
         }
 
+        /// <summary>
+        /// Not using <see cref="Stream.CopyTo(Stream)"/>: both reading the input and writing to stdin throw <see cref="IOException"/>,
+        /// so reading and writing have to be done in separate calls to tell which one failed.
+        /// </summary>
         private static void WriteToStdInAndDisposeOf(Stream target, Stream inputData, InputDelivery delivery)
         {
             try
             {
-                //This errors out when the process gets closed prematurely (timeout/cancellation) due to stdin getting closed/disposed of
-                inputData.CopyTo(target);
+                var buffer = new byte[InputCopyBufferSize];
+                while (true)
+                {
+                    int count;
+                    try
+                    {
+                        count = inputData.Read(buffer, 0, buffer.Length);
+                    }
+                    /* Catches everything, not just IO: this runs on a background task and nothing sees its exceptions, so it's stored and then thrown out of ProcessOutputStream.
+                     * Otherwise, the run would get reported as the process' failure (e.g. PrematureExitException) */
+                    catch (Exception e)
+                    {
+                        delivery.MarkSourceFailed(ExceptionDispatchInfo.Capture(e));
+                        return;
+                    }
+
+                    if (count == 0)
+                        break;
+
+                    //This errors out when the process gets closed prematurely (timeout/cancellation) due to stdin getting closed/disposed of
+                    target.Write(buffer, 0, count);
+                }
 
                 delivery.MarkFinished();
             }
@@ -337,10 +370,33 @@ namespace Andy.ExternalProcess
         private static void ProcessExitCode(IExternalProcess process, int exitTimeoutMs, Task stdErrorTask = null, ErrorOutputBuffer errorOutput = null, Task inputTask = null, InputDelivery inputDelivery = null)
         {
             //sometimes it takes the process a while to quit after closing the std-out
-            if (process.WaitForExit(exitTimeoutMs) == false)
-            {
+            bool exited = process.WaitForExit(exitTimeoutMs);
+            if (!exited)
                 process.Kill(true);
 
+            /* When the cmd-line app gets Ctrl+C'd, the process gets it too - directly from the OS, because it shares the console (Windows) / process group (Unix).
+             * This may come before the caller's cancellation, or even without one (if the caller doesn't cancel on Ctrl+C) */
+            if (exited && process.ExitCode == ExitCode_CtrlC)
+                throw new OperationCanceledException("Process has been cancelled");
+
+            if (inputDelivery != null)
+            {
+                SettleDelivery(inputTask, exitTimeoutMs);
+
+                /* When the input fails, the process' stdin gets closed, which to the process looks like a normal end of input.
+                 * So whatever it does after that (exits with any code or doesn't exit at all) is not the actual problem - hence this goes before those checks */
+                if (inputDelivery.SourceFailure is ExceptionDispatchInfo sourceFailure)
+                {
+                    if (sourceFailure.SourceException is IOException readFailure)
+                        throw new InputSourceException(readFailure);
+
+                    // Not a read failure (e.g. a bug in a progress handler), so it's rethrown as is - with the original stack trace
+                    sourceFailure.Throw();
+                }
+            }
+
+            if (!exited)
+            {
                 /* All of the output has been served by this point, but nothing has vouched for it.
                  * The exit code of a killed process is the one the OS terminated it with, never the one the program
                  * would have chosen, so there is nothing here to tell a finished job from an abandoned one. */
@@ -351,10 +407,6 @@ namespace Andy.ExternalProcess
 
             if (process.ExitCode != 0)
             {
-                // This happens when this is run by a cmd-line application and it gets Ctrl+C'd as it relays the command to the spawned process
-                if (process.ExitCode == ExitCode_CtrlC)
-                    throw new OperationCanceledException("Process has been cancelled");
-
                 if (errorOutput == null)
                     throw new ExecutionWithExitCodeException(process.ExitCode);
 
@@ -366,7 +418,7 @@ namespace Andy.ExternalProcess
 
             /* Last of all: an exit code the process chose for itself outranks this, and every other way a run can end
              * kills the process, which breaks the feeding as a matter of course rather than as a fault of its own. */
-            if (inputDelivery != null && !FinishedDelivering(inputTask, inputDelivery, exitTimeoutMs))
+            if (inputDelivery != null && !inputDelivery.Finished)
             {
                 throw new PrematureExitException(
                     process.ExitCode,
@@ -379,7 +431,7 @@ namespace Andy.ExternalProcess
         /// The process closing its input is what lets it exit, so by now the feeding has all but certainly finished
         /// one way or the other; the wait is only to settle the last of the race.
         /// </summary>
-        private static bool FinishedDelivering(Task inputTask, InputDelivery inputDelivery, int exitTimeoutMs)
+        private static void SettleDelivery(Task inputTask, int exitTimeoutMs)
         {
             try
             {
@@ -387,10 +439,8 @@ namespace Andy.ExternalProcess
             }
             catch
             {
-                // Whether it finished is recorded on the delivery itself, so the shape of the failure adds nothing here
+                // The outcome is recorded on the delivery itself, so the exception doesn't matter here
             }
-
-            return inputDelivery.Finished;
         }
 
         /// <summary>
@@ -420,18 +470,32 @@ namespace Andy.ExternalProcess
         }
 
         /// <summary>
-        /// Whether the whole of the caller's input made it to the process. Written by the task doing the feeding
-        /// and read by the one reporting on the outcome, so it is deliberately the smallest thing that can carry the answer.
+        /// The outcome of feeding the input to the process. Written by the task doing the feeding and read by the one
+        /// reporting on the outcome, so it is deliberately the smallest thing that can carry the answer.
         /// </summary>
         private class InputDelivery
         {
             volatile bool finished;
+            volatile ExceptionDispatchInfo sourceFailure;
 
+            /// <summary>
+            /// Whether the whole of the caller's input made it to the process.
+            /// </summary>
             public bool Finished => finished;
+
+            /// <summary>
+            /// Exception thrown when reading the input (with its stack trace); null if there was none.
+            /// </summary>
+            public ExceptionDispatchInfo SourceFailure => sourceFailure;
 
             public void MarkFinished()
             {
                 finished = true;
+            }
+
+            public void MarkSourceFailed(ExceptionDispatchInfo failure)
+            {
+                sourceFailure = failure;
             }
         }
     }

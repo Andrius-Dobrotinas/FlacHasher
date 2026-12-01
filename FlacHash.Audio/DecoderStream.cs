@@ -7,7 +7,8 @@ namespace Andy.FlacHash.Audio
 {
     /// <summary>
     /// Read-only.
-    /// On any error, throws <see cref="GenericDecoderException"/> or a more specific <see cref="DecoderException"/>.
+    /// On any error, throws <see cref="GenericDecoderException"/> or a more specific <see cref="DecoderException"/>,
+    /// except when there's an error reading the input (<see cref="InputSourceException"/>), which is passed on as it is.
     /// </summary>
     public class DecoderStream : Stream
     {
@@ -63,6 +64,11 @@ namespace Andy.FlacHash.Audio
             catch (ExecutionException e)
             {
                 throw new DecoderException(e);
+            }
+            // The input couldn't be read, which is not the decoder's failure.
+            catch (InputSourceException)
+            {
+                throw;
             }
             catch (Exception e)
             {

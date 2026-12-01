@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace Andy.FlacHash.Audio
 {
@@ -7,12 +8,12 @@ namespace Andy.FlacHash.Audio
     /// </summary>
     public class InputReadingException : IOException
     {
-        public string Filename { get; }
+        public FileInfo File { get; }
 
-        public InputReadingException(string filename, Exception exception)
-            : base($"Failed to read the input file: {filename}. {exception.Message}", exception)
+        public InputReadingException(FileInfo file, Exception exception)
+            : base($"Failed to read the input file: {file.FullName}. {exception.Message}", exception)
         {
-            Filename = filename;
+            File = file;
         }
     }
 }

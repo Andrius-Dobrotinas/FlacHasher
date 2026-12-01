@@ -27,6 +27,12 @@ namespace Andy.ExternalProcess
         /// </summary>
         public const int ShortTimeoutSec = 1;
 
+        /// <summary>
+        /// A Ctrl+C'd child reports the console-interrupt status on Windows and SIGINT's 128 + 2 on Unix.
+        /// Unix keeps only the low byte of an exit status, so the Windows value can't occur there at all.
+        /// </summary>
+        public static int CtrlCExitCode => OperatingSystem.IsWindows() ? -1073741510 : 130;
+
         public static ProcessOutputStream Run(
             DecoderArgs arguments,
             int timeoutSec = NoTimeout,

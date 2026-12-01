@@ -144,6 +144,17 @@ namespace Andy.FlacHash.Audio
         }
 
         [Test]
+        public void Read__When_TheSourceStream_Throws_An_InputSourceException__Must_Rethrow_It_Without_Wrapping()
+        {
+            var thrownBySource = new InputSourceException(new System.IO.IOException("simulated read failure"));
+            var target = Stream_Throwing_On_Read(thrownBySource);
+
+            Action act = () => target.Read(new byte[1], 0, 1);
+
+            act.Should().Throw<InputSourceException>().Which.Should().BeSameAs(thrownBySource, "it's not a decoder failure, so it must not be reported as one");
+        }
+
+        [Test]
         public void Dispose__Must_Dispose_TheSourceStream()
         {
             var source = new Mock<Stream>();

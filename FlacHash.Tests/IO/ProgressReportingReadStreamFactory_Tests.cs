@@ -38,7 +38,7 @@ namespace Andy.FlacHash.IO
             {
                 var exception = Assert.Throws<InputReadingException>(() => target.CreateStream(file));
 
-                Assert.That(exception.Filename, Is.EqualTo(file.FullName));
+                Assert.That(exception.File, Is.SameAs(file));
                 Assert.That(exception.InnerException, Is.Not.Null, "what the file system said is the only account of why it wouldn't open");
             }
         }

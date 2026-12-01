@@ -11,7 +11,7 @@ namespace Andy.ExternalProcess
     /// Left to reach the program, those come back as a usage error - exit code 1, empty stdout - which reads
     /// like a failure of the code under test rather than a mis-built run.
     /// </summary>
-    class DecoderArgs
+    public class DecoderArgs
     {
         public const int WaitForever = -1;
 
