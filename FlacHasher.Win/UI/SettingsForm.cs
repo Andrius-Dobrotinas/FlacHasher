@@ -410,10 +410,11 @@ namespace Andy.FlacHash.Application.Win.UI
             // Handle int
             if (propertyType == typeof(int))
             {
+                var range = property.GetCustomAttribute<ValueRangeAttribute>();
                 return new NumericUpDown
                 {
-                    Minimum = int.MinValue,
-                    Maximum = int.MaxValue,
+                    Minimum = range?.Min ?? int.MinValue,
+                    Maximum = range?.Max ?? int.MaxValue,
                     Height = 23
                 };
             }
@@ -544,6 +545,8 @@ namespace Andy.FlacHash.Application.Win.UI
 
         private Settings SaveControlsToSettings()
         {
+            ValidateValueRanges();
+
             var values = _propertyControls.Select(x => new { x.Key, Value = GetControlValue(x.Value, x.Key.PropertyType) })
                 .ToDictionary(
                     x => x.Key.Name.ToString(),
@@ -556,6 +559,21 @@ namespace Andy.FlacHash.Application.Win.UI
 
             var paramReader = new ParameterReader(new ParameterValueResolver());
             return paramReader.GetParameters<Settings>(values);
+        }
+
+        /// <summary>
+        /// The input controls are already limited to the range, so this is a fallback for when that doesn't hold (e.g. an edit the control hasn't parsed yet)
+        /// </summary>
+        private void ValidateValueRanges()
+        {
+            foreach (var (property, control) in _propertyControls)
+            {
+                var range = property.GetCustomAttribute<ValueRangeAttribute>();
+                if (range == null || GetControlValue(control, property.PropertyType) is not int value)
+                    continue;
+
+                range.Validate(value, property.Name);
+            }
         }
 
         private object GetControlValue(Control control, Type propertyType)

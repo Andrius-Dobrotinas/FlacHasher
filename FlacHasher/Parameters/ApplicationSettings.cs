@@ -37,7 +37,9 @@ namespace Andy.FlacHash.Application
 
         [IniEntry(nameof(DecoderInfoOutputMaxSizeKb))]
         [Optional(defaultValue: Audio.ProcessRunnerFactory.DefaultInfoOutputSizeKb)]
-        [ParameterDescription("How much of the decoder's information output (which is where it reports errors) to keep, in KiB, for reporting a failure with. The most recent output is what's kept. -1 for no limit")]
+        [ValueRange(Audio.ProcessRunnerFactory.NoLimit, Audio.ProcessRunnerFactory.MaxInfoOutputSizeKb)]
+        [ParameterDescription("How much of the decoder's information output (which is where it reports errors) to keep (in kb) for the purposes of reporting failures -- from the end of the output. {0} for the default ({1} kb), {2} for no limit, at most {3}",
+            Audio.ProcessRunnerFactory.UseDefaultSize, Audio.ProcessRunnerFactory.DefaultInfoOutputSizeKb, Audio.ProcessRunnerFactory.NoLimit, Audio.ProcessRunnerFactory.MaxInfoOutputSizeKb)]
         [ConfigurationFacet(ConfigurationFacet.Decoder)]
         public int DecoderInfoOutputMaxSizeKb { get; set; }
 
