@@ -17,7 +17,7 @@ namespace Andy.FlacHash.Application
         [CmdLineParameter(CmdlineParameterNames.ProcessExitTimeoutMs, Order = 0)]
         [IniEntry(nameof(ProcessExitTimeoutMs), Order = 1)]
         [Optional(defaultValue: 1000)]
-        [ParameterDescription("The amount of time to wait for the decoder process to wind down after decoding is finished")]
+        [ParameterDescription("The maximum amount of time (in milliseconds) to wait for the decoder process to exit after it has finished outputting decoded audio. If it doesn't exit by then, it gets terminated and the file is reported as failed, because there's no way to tell whether the decoder finished the job.")]
         [ConfigurationFacet(ConfigurationFacet.Decoder)]
         public int ProcessExitTimeoutMs { get; set; }
 

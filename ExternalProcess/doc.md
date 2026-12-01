@@ -61,7 +61,7 @@ This is what makes a 100 ms delay land on different sides of the same race on th
 - Setting **`DecoderInfoOutputMaxSizeKb`** controls the length of captured std-err (64 kb default). `-1` means no limit. `0` means use the default. Any other negative is rejected as invalid, and so is anything over 2,097,151 (just under 2 GiB), because the size in bytes has to fit in an `int`.
 - **A bad size is rejected before any process starts**: `ProcessRunner`'s constructor throws `ArgumentOutOfRangeException`. The buffer itself is only created after the process has started, so failing there would leave the decoder running.
 - **Before throwing, the runner gives the error output reader a moment to finish, but not forever** — it waits up to `exitTimeoutMs` (the same setting as the exit allowance; there is no separate one), then takes whatever is in the buffer and carries on. A stderr read that never returns cannot hang the caller.
-- On a partial capture, `IsProcessOutputCaptured` stays **`true`**. The flag answers "was stderr redirected at all", which is what the CLI branches on, and truncated output beats none.
+- On a partial capture, `IsProcessOutputCaptured` stays **`true`**. The flag answers "was stderr redirected at all", and truncated output beats none. The applications don't rely on it: they decide from their own setting, so a capture that goes missing shows up as empty output instead of being skipped quietly.
 
 ---
 
