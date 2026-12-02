@@ -7,7 +7,8 @@ namespace Andy.FlacHash.Audio
 {
     /// <summary>
     /// Read-only.
-    /// On any error, throws <see cref="GenericDecoderException"/> or a more specific <see cref="DecoderException"/>.
+    /// On any error, throws <see cref="GenericDecoderException"/> or a more specific <see cref="DecoderException"/>,
+    /// except when there's an error reading the input (<see cref="InputSourceException"/>), which is passed on as it is.
     /// </summary>
     public class DecoderStream : Stream
     {
@@ -55,9 +56,19 @@ namespace Andy.FlacHash.Audio
             {
                 throw;
             }
+            catch (LaunchException)
+            {
+                // A launch failure can't reach here today (the process is started eagerly, before this stream exists), but if that ever changes, it must not be swallowed as a per-file GenericDecoderException
+                throw;
+            }
             catch (ExecutionException e)
             {
                 throw new DecoderException(e);
+            }
+            // The input couldn't be read, which is not the decoder's failure.
+            catch (InputSourceException)
+            {
+                throw;
             }
             catch (Exception e)
             {
@@ -75,9 +86,12 @@ namespace Andy.FlacHash.Audio
             throw new NotImplementedException();
         }
 
+        /// <summary>
+        /// There is nothing to flush on a read-only stream, and a caller passing one on to something that flushes
+        /// what it's given has done nothing wrong.
+        /// </summary>
         public override void Flush()
         {
-            throw new NotImplementedException();
         }
     }
 }

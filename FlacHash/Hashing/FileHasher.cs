@@ -1,4 +1,5 @@
-﻿using Andy.FlacHash.Audio;
+﻿using Andy.ExternalProcess;
+using Andy.FlacHash.Audio;
 using Andy.FlacHash.Crypto;
 using System;
 using System.IO;
@@ -24,9 +25,16 @@ namespace Andy.FlacHash.Hashing
 
         public byte[] ComputeHash(FileInfo sourceFile, CancellationToken cancellation = default)
         {
-            using (Stream contents = fileDecoder.Read(sourceFile, cancellation))
+            try
             {
-                return hasher.ComputeHash(contents);
+                using (Stream contents = fileDecoder.Read(sourceFile, cancellation))
+                {
+                    return hasher.ComputeHash(contents);
+                }
+            }
+            catch (InputSourceException e)
+            {
+                throw new InputReadingException(sourceFile, e.InnerException);
             }
         }
     }

@@ -1,3 +1,4 @@
+using Andy.ExternalProcess;
 using Andy.FlacHash.Audio;
 using Moq;
 using NUnit.Framework;
@@ -125,11 +126,38 @@ namespace Andy.FlacHash.Hashing
             AssertThat.CollectionsMatchExactly(results.Select(x => x.Exception), expected.Select(x => x.Exception), toString: x => x?.Message, "Exceptions");
         }
 
+        [Test]
+        public void When_ComputationErrorsOut_With_LaunchException__EvenWhen_ConfiguredToContinueOnError__Must_Rethrow_And_Leave_TheRemainingFiles_Untouched()
+        {
+            var files = new[] { new FileInfo("path1"), new FileInfo("path2"), new FileInfo("path3") };
+
+            hasher.Setup(
+                x => x.ComputeHash(
+                    It.IsAny<FileInfo>(),
+                    It.IsAny<CancellationToken>()))
+                .Throws(new LaunchException(new Exception("the decoder wouldn't start")));
+
+            target = CreateTarget(true);
+
+            Assert.Throws<LaunchException>(
+                () => target.ComputeHashes(files)
+                            .ToArray(),
+                "A decoder that can't be started is fatal for the whole run - continuing on error applies to files that failed to decode, not to a decoder that never ran");
+
+            hasher.Verify(
+                x => x.ComputeHash(
+                    It.IsAny<FileInfo>(),
+                    It.IsAny<CancellationToken>()),
+                Times.Once,
+                "A decoder that won't start won't start for any of the other files either: the run must stop at the first one rather than attempt every single one");
+        }
+
         [TestCaseSource(nameof(GetFilesWithAudIOExceptions))]
-        public void When_ComputationErrorsOut_With_AudIOException__And_ConfiguredToFailOnError__Must_Rethrow_TheException_Rightaway(IList<(FileInfo, byte[], Exception)> filesWithResults)
+        public void When_ComputationErrorsOut_With_AudIOException__And_ConfiguredToFailOnError__Must_Rethrow_TheException_Rightaway_And_Leave_TheRemainingFiles_Untouched(IList<(FileInfo, byte[], Exception)> filesWithResults)
         {
             var files = filesWithResults.Select(x => x.Item1).ToArray();
-            var expectedException = filesWithResults.Select(x => x.Item3).First(x => x != null);
+            var failedFileIndex = filesWithResults.Select((x, i) => (Exception: x.Item3, Index: i)).First(x => x.Exception != null).Index;
+            var expectedException = filesWithResults[failedFileIndex].Item3;
 
             foreach (var (file, hash, exception) in filesWithResults)
                 hasher.Setup(
@@ -144,13 +172,22 @@ namespace Andy.FlacHash.Hashing
                 expectedException.GetType(),
                 () => target.ComputeHashes(files)
                             .ToArray());
+
+            for (int i = failedFileIndex + 1; i < files.Length; i++)
+                hasher.Verify(
+                    x => x.ComputeHash(
+                        It.Is<FileInfo>(arg => arg == files[i]),
+                        It.IsAny<CancellationToken>()),
+                    Times.Never,
+                    $"Must stop at the first error and not process the files after it. File at position {i} ('{files[i].FullName}') should not have been touched");
         }
 
         [TestCaseSource(nameof(GetFilesWithExceptions))]
-        public void When_ComputationErrorsOut_With_NonAudioException__And_ConfiguredToFailOnError__Must_Rethrow_TheException_Rightaway(IList<(FileInfo, byte[], Exception)> filesWithResults)
+        public void When_ComputationErrorsOut_With_NonAudioException__And_ConfiguredToFailOnError__Must_Rethrow_TheException_Rightaway_And_Leave_TheRemainingFiles_Untouched(IList<(FileInfo, byte[], Exception)> filesWithResults)
         {
             var files = filesWithResults.Select(x => x.Item1).ToArray();
-            var expectedException = filesWithResults.Select(x => x.Item3).First(x => x != null);
+            var failedFileIndex = filesWithResults.Select((x, i) => (Exception: x.Item3, Index: i)).First(x => x.Exception != null).Index;
+            var expectedException = filesWithResults[failedFileIndex].Item3;
 
             foreach (var (file, hash, exception) in filesWithResults)
                 hasher.Setup(
@@ -165,6 +202,14 @@ namespace Andy.FlacHash.Hashing
                 expectedException.GetType(),
                 () => target.ComputeHashes(files)
                             .ToArray());
+
+            for (int i = failedFileIndex + 1; i < files.Length; i++)
+                hasher.Verify(
+                    x => x.ComputeHash(
+                        It.Is<FileInfo>(arg => arg == files[i]),
+                        It.IsAny<CancellationToken>()),
+                    Times.Never,
+                    $"Must stop at the first error and not process the files after it. File at position {i} ('{files[i].FullName}') should not have been touched");
         }
 
         private static IEnumerable<TestCaseData> GetFiles()

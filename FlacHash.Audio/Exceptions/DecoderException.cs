@@ -10,7 +10,7 @@ namespace Andy.FlacHash.Audio
     public class GenericDecoderException : IOException
     {
         public GenericDecoderException(Exception exception)
-            : base($"Error decoding audio: {exception.Message}", exception)
+            : base($"Audio decoding failed: {exception.Message}", exception)
         {
         }
     }
@@ -25,7 +25,7 @@ namespace Andy.FlacHash.Audio
         public DecoderException(ExecutionException exception)
             : base(exception)
         {
-            ActualException = exception;    
+            ActualException = exception;
         }
     }
 }

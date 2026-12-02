@@ -17,7 +17,7 @@ namespace Andy.FlacHash.Application
         [CmdLineParameter(CmdlineParameterNames.ProcessExitTimeoutMs, Order = 0)]
         [IniEntry(nameof(ProcessExitTimeoutMs), Order = 1)]
         [Optional(defaultValue: 1000)]
-        [ParameterDescription("The amount of time to wait for the decoder process to wind down after decoding is finished")]
+        [ParameterDescription("The maximum amount of time (in milliseconds) to wait for the decoder process to exit after it has finished outputting decoded audio. If it doesn't exit by then, it gets terminated and the file is reported as failed, because there's no way to tell whether the decoder finished the job.")]
         [ConfigurationFacet(ConfigurationFacet.Decoder)]
         public int ProcessExitTimeoutMs { get; set; }
 
@@ -34,6 +34,12 @@ namespace Andy.FlacHash.Application
         [ParameterDescription("Amount of extra time to give the decoder process to start up before feeding it data. If the process is not ready to receive data, that can result in an error. Normally, this is not an issue.")]
         [ConfigurationFacet(ConfigurationFacet.Decoder)]
         public int ProcessStartDelayMs { get; set; }
+
+        [IniEntry(nameof(DecoderInfoOutputMaxSizeKb))]
+        [Optional(defaultValue: Audio.ProcessRunnerFactory.DefaultInfoOutputSizeKb)]
+        [ParameterDescription("How much of the decoder's information output (which is where it reports errors) to keep, in KiB, for reporting a failure with. The most recent output is what's kept. -1 for no limit")]
+        [ConfigurationFacet(ConfigurationFacet.Decoder)]
+        public int DecoderInfoOutputMaxSizeKb { get; set; }
 
         [OperationInstanceConfiguration]
         [CmdLineParameter(CmdlineParameterNames.HashAlgorithm, Order = 0)]

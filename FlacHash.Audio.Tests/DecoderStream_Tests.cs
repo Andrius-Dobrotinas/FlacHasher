@@ -133,6 +133,28 @@ namespace Andy.FlacHash.Audio
         }
 
         [Test]
+        public void Read__When_TheSourceStream_Throws_A_LaunchException__Must_Rethrow_It_Without_Wrapping()
+        {
+            var thrownBySource = new LaunchException(new InvalidOperationException("simulated launch failure"));
+            var target = Stream_Throwing_On_Read(thrownBySource);
+
+            Action act = () => target.Read(new byte[1], 0, 1);
+
+            act.Should().Throw<LaunchException>().Which.Should().BeSameAs(thrownBySource);
+        }
+
+        [Test]
+        public void Read__When_TheSourceStream_Throws_An_InputSourceException__Must_Rethrow_It_Without_Wrapping()
+        {
+            var thrownBySource = new InputSourceException(new System.IO.IOException("simulated read failure"));
+            var target = Stream_Throwing_On_Read(thrownBySource);
+
+            Action act = () => target.Read(new byte[1], 0, 1);
+
+            act.Should().Throw<InputSourceException>().Which.Should().BeSameAs(thrownBySource, "it's not a decoder failure, so it must not be reported as one");
+        }
+
+        [Test]
         public void Dispose__Must_Dispose_TheSourceStream()
         {
             var source = new Mock<Stream>();
@@ -340,13 +362,13 @@ namespace Andy.FlacHash.Audio
         }
 
         [Test]
-        public void Flush__Must_Throw_NotImplementedException_And_Not_Touch_TheSourceStream()
+        public void Flush__Must_Be_Quiet_And_Not_Touch_TheSourceStream()
         {
             var source = new Mock<Stream>();
             var target = new DecoderStream(source.Object);
 
             Action act = () => target.Flush();
-            act.Should().Throw<NotImplementedException>();
+            act.Should().NotThrow();
             source.VerifyNoOtherCalls();
         }
 
@@ -426,8 +448,8 @@ namespace Andy.FlacHash.Audio
 
         static IEnumerable<TestCaseData> GetExpectedExceptionMapping()
         {
-            yield return ExceptionCase(new ExecutionException(-1), typeof(DecoderException), "Without_ProcessErrorOutput");
-            yield return ExceptionCase(new ExecutionException(2, "decoder error output"), typeof(DecoderException), "With_ProcessErrorOutput");
+            yield return ExceptionCase(new ExecutionWithExitCodeException(-1), typeof(DecoderException), "Without_ProcessErrorOutput");
+            yield return ExceptionCase(new ExecutionWithExitCodeException(2, "decoder error output", isProcessOutputCaptured: false), typeof(DecoderException), "With_ProcessErrorOutput");
             yield return ExceptionCase(new System.IO.IOException("Failure"), typeof(GenericDecoderException));
             yield return ExceptionCase(new ObjectDisposedException("source"), typeof(GenericDecoderException));
             yield return ExceptionCase(new NotSupportedException(), typeof(GenericDecoderException));
@@ -438,6 +460,7 @@ namespace Andy.FlacHash.Audio
             yield return RethrownCase(new OperationCanceledException());
             // A subclass of OperationCanceledException: proves the catch-clause order doesn't wrap cancellation
             yield return RethrownCase(new TaskCanceledException());
+            yield return RethrownCase(new LaunchException(new InvalidOperationException("simulated launch failure")));
         }
 
         static TestCaseData ExceptionCase(Exception thrownBySource, Type expectedExceptionType, string distinguisher = null)

@@ -104,11 +104,7 @@ namespace Andy.FlacHash.Application.Cmd
 
                 WriteUserLine($"Hash algorithm: {settings.HashAlgorithm}");
 
-                var processRunner = new ExternalProcess.ProcessRunner(
-                    timeoutSec: settings.ProcessTimeoutSec,
-                    exitTimeoutMs: settings.ProcessExitTimeoutMs,
-                    startWaitMs: settings.ProcessStartDelayMs,
-                    showProcessRealtimeOutput);
+                var processRunner = FlacHash.Application.Audio.ProcessRunnerFactory.Build(settings, showProcessRealtimeOutput);
 
                 var decoderParams = AudioDecoder.GetDefaultDecoderParametersIfEmpty(settings.DecoderParameters, decoderFile);
                 FlacHash.Audio.IAudioFileDecoder decoder = AudioDecoder.Build(decoderFile, processRunner, decoderParams);
@@ -128,15 +124,25 @@ namespace Andy.FlacHash.Application.Cmd
                 WriteUserLine(e.Message);
                 return (int)ReturnValue.ConfigurationError;
             }
-            catch (FlacHash.Audio.DecoderException e)
+            catch (LaunchException e)
             {
-                WriteUserLine($"Couldn't Decode audio. Decoder returned code {e.ActualException.ExitCode}.");
-                WriteUserLine($"Possible reasons: the file may be corrupt, wrong format or decoder is misconfigured/incorrect parameters.");
-                if (!showProcessRealtimeOutput)
-                    WriteUserLine($"Process output:\n{e.ActualException.ProcessErrorOutput}");
+                WriteUserLine(DecoderExceptionReporting.GetLaunchFailureMessage(e, settings.DecoderExe));
+                return (int)ReturnValue.DecoderLaunchFailure;
+            }
+            catch (FlacHash.Audio.GenericDecoderException e)
+            {
+                WriteUserLine(e.Message);
+
+                // With the process' own output already relayed to the console, it has already been seen as it happened
+                if (e is FlacHash.Audio.DecoderException processFailure && !showProcessRealtimeOutput)
+                    WriteUserLine($"Decoder output:\n{processFailure.ActualException.ProcessErrorOutput}");
+
+                WriteUserLine($"Possible reasons: {DecoderExceptionReporting.GetPossibleReason(e)}");
+
                 return (int)ReturnValue.ExecutionFailure;
             }
-            catch (FlacHash.Audio.IOException e)
+            // Both are a failure to reading input on this application's end, as opposed to decoder failing to process it
+            catch (Exception e) when (e is FlacHash.Audio.InputFileNotFoundException or FlacHash.Audio.InputReadingException)
             {
                 WriteUserLine(e.Message);
                 return (int)ReturnValue.InputReadingFailure;

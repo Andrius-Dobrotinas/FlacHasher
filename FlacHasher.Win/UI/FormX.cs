@@ -1,9 +1,11 @@
 ﻿using Andy.FlacHash.Audio;
+using Andy.FlacHash.Application.Audio;
 using Andy.FlacHash.Crypto;
 using Andy.FlacHash.Hashfile.Read;
 using Andy.FlacHash.Hashing;
 using Andy.FlacHash.Verification;
 using Andy.IO;
+using Andy.ExternalProcess;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -476,12 +478,14 @@ namespace Andy.FlacHash.Application.Win.UI
 
                         list_verification_results.SetData(hashingResult.File, isMatch ? HashMatch.Match : HashMatch.NoMatch);
                     }
+                    // A file that goes missing mid-run is reported the same as one already found missing before it started
+                    else if (hashingResult.Exception is InputFileNotFoundException)
+                    {
+                        list_verification_results.SetData(hashingResult.File, HashMatch.NotFound);
+                    }
                     else
                     {
-                        var result = (hashingResult.Exception is InputFileNotFoundException)
-                            ? HashMatch.NotFound
-                            : HashMatch.Error;
-                        list_verification_results.SetData(hashingResult.File, result);
+                        list_verification_results.SetData(hashingResult.File, HashMatch.Error);
 
                         ReportExecutionError(hashingResult.Exception, hashingResult.File);
                     }
@@ -602,15 +606,14 @@ namespace Andy.FlacHash.Application.Win.UI
         {
             finishedWithErrors = true;
 
-            if (exception is DecoderException decoderException)
+            if (exception is GenericDecoderException decoderException)
             {
-                LogMessage(
-                    $"Error processing file: {file.Name}",
-                    $"Couldn't Decode audio. Decoder returned code {decoderException.ActualException.ExitCode}.",
-                    "Possible reasons: the file may be corrupt, wrong format or decoder is misconfigured/incorrect parameters.");
+                LogMessage($"Error processing file: {file.Name}", decoderException.Message);
 
-                if (!settings.ShowProcessWindowWithOutput)
-                    LogMessage($"Process output:\n{decoderException.ActualException.ProcessErrorOutput}");
+                if (decoderException is DecoderException processFailure && !settings.ShowProcessWindowWithOutput)
+                    LogMessage($"Decoder output:\n{processFailure.ActualException.ProcessErrorOutput}");
+                
+                LogMessage($"Possible reasons: {DecoderExceptionReporting.GetPossibleReason(decoderException)}");
             }
             else
                 LogMessage($"Error processing file: {file.Name}", exception.Message);
@@ -646,7 +649,10 @@ namespace Andy.FlacHash.Application.Win.UI
 
         void ShowFatalOperationError(Exception e)
         {
-            LogMessage($"Error processing file(s)", e.Message);
+            var detail = e is LaunchException launchException
+                ? DecoderExceptionReporting.GetLaunchFailureMessage(launchException, DecoderProfile.Decoder)
+                : e.Message;
+            LogMessage($"Error processing file(s)", detail);
             MessageBox.Show($"Operation failed. See the error log", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
