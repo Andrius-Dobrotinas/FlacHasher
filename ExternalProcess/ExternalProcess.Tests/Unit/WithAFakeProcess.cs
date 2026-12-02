@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using System;
 using System.ComponentModel;
 using System.IO;
 using System.Text;
@@ -17,6 +18,9 @@ namespace Andy.ExternalProcess.Unit
     {
         const string outputText = "Alright, partner, you know what time it is. Let's keep on rolling!";
         const string errorText = "Here's some error for ya!";
+
+        // Only there so that a run that goes wrong fails the test, instead of hanging it
+        const int HangGuardMs = 5000;
 
         /// <summary>
         /// Kill only asks a process to terminate; it is still alive when the call returns, and its exit code
@@ -133,6 +137,88 @@ namespace Andy.ExternalProcess.Unit
             Assert.Throws<LaunchException>(() => target.GetOutputStream_WaitProcessExitInParallel(process));
 
             Assert.True(process.IsDisposedOf);
+        }
+
+        /// <summary>
+        /// The runner is responsible for disposing of the input that it was given, however the run ends. That includes a run that
+        /// gets torn down before any of its background threads (the ones that work with stdin and stdout) have had a chance to run.
+        /// A real process gets that way only by chance (the scheduler's), so this stages it with
+        /// <see cref="ProcessOnlyBackgroundThreadsReachLate"/>, which makes it happen every time.
+        /// </summary>
+        [Test, Timeout(30000)]
+        public void When_TheReturnedStream_IsDisposedOf_Immediately__Must_Still_DisposeOf_TheInput()
+        {
+            var target = TestRunner.WithTimeoutInSeconds(-1);
+
+            using (var inputDisposed = new ManualResetEventSlim(false))
+            {
+                var inputStream = new DisposeSignallingMemoryStream(Encoding.UTF8.GetBytes(outputText), inputDisposed);
+                var process = new ProcessOnlyBackgroundThreadsReachLate(
+                    stdout: new MemoryStream(Encoding.UTF8.GetBytes(outputText)),
+                    stdin: new MemoryStream());
+
+                var outputStream = target.GetOutputStream_WaitProcessExitInParallel(process, inputStream);
+                outputStream.Dispose();
+
+                Assert.True(inputDisposed.Wait(HangGuardMs), "The runner must dispose of the input it was given even if it never got to feed it");
+            }
+        }
+
+        /// <summary>
+        /// Same as <see cref="When_TheReturnedStream_IsDisposedOf_Immediately__Must_Still_DisposeOf_TheInput"/>,
+        /// except that here the run tears itself down, because the cancellation came before it started.
+        /// </summary>
+        [Test, Timeout(30000)]
+        public void When_TheRun_IsCancelledBeforeItStarts__Must_Still_DisposeOf_TheInput()
+        {
+            var target = TestRunner.WithTimeoutInSeconds(-1);
+
+            using (var inputDisposed = new ManualResetEventSlim(false))
+            using (var cancellation = new CancellationTokenSource())
+            {
+                cancellation.Cancel();
+                var inputStream = new DisposeSignallingMemoryStream(Encoding.UTF8.GetBytes(outputText), inputDisposed);
+                var process = new ProcessOnlyBackgroundThreadsReachLate(
+                    stdout: new MemoryStream(Encoding.UTF8.GetBytes(outputText)),
+                    stdin: new MemoryStream());
+
+                var outputStream = target.GetOutputStream_WaitProcessExitInParallel(process, inputStream, cancellation: cancellation.Token);
+                outputStream.Dispose();
+
+                Assert.True(inputDisposed.Wait(HangGuardMs), "The runner must dispose of the input it was given even if it never got to feed it");
+            }
+        }
+
+        /// <summary>
+        /// A process whose stdin is reachable at any time from the thread that created it. Any other thread reaches it only after
+        /// the process has been disposed of, and then it throws, like a real <see cref="System.Diagnostics.Process"/> does.
+        /// It stands for the runner's background threads getting scheduled after the run is over,
+        /// whichever way the runner hands them what they need.
+        /// </summary>
+        class ProcessOnlyBackgroundThreadsReachLate : ExternalProcessFake
+        {
+            readonly int creatorThreadId = Environment.CurrentManagedThreadId;
+
+            public ProcessOnlyBackgroundThreadsReachLate(Stream stdout, Stream stdin) : base(stdout: stdout, stdin: stdin)
+            {
+            }
+
+            public override StreamWriter StandardInput
+            {
+                get
+                {
+                    if (Environment.CurrentManagedThreadId != creatorThreadId)
+                    {
+                        SpinWait.SpinUntil(() => IsDisposedOf, HangGuardMs);
+
+                        if (IsDisposedOf)
+                            throw new InvalidOperationException("StandardInput has not been redirected");
+                    }
+
+                    return base.StandardInput;
+                }
+                set => base.StandardInput = value;
+            }
         }
 
         /// <summary>

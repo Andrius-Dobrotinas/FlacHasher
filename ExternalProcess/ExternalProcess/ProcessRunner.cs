@@ -172,13 +172,23 @@ namespace Andy.ExternalProcess
             {
                 errorReadCancellation = new CancellationTokenSource();
                 errorOutput = new ErrorOutputBuffer(maxErrorOutputBytes);
-                stdErrorTask = BackgroundTask.StartBackgroundTask(() => ReadErrorOutput(process.StandardError.BaseStream, errorOutput, errorReadCancellation.Token));
+
+                /* The stream and the token are read here, not inside the background task. By the time that task's thread starts,
+                 * the run may already be torn down (cancelled, or its output stream disposed of), so the process and the
+                 * cancellation source are disposed of, and reading from either of them throws. */
+                var errorStream = process.StandardError.BaseStream;
+                var errorReadCancellationToken = errorReadCancellation.Token;
+                stdErrorTask = BackgroundTask.StartBackgroundTask(() => ReadErrorOutput(errorStream, errorOutput, errorReadCancellationToken));
             }
 
             if (input != null)
             {
                 inputDelivery = new InputDelivery();
-                inputTask = BackgroundTask.StartBackgroundTask(() => WriteToStdInAndDisposeOf(process.StandardInput.BaseStream, input, inputDelivery));
+
+                /* Read here for the same reason as the error stream. If reading it failed inside the task,
+                 * the code that disposes of the input would never run. */
+                var inputStream = process.StandardInput.BaseStream;
+                inputTask = BackgroundTask.StartBackgroundTask(() => WriteToStdInAndDisposeOf(inputStream, input, inputDelivery));
             }
 
             //I don't need a return value, but there's no non-generic version of this
