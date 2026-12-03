@@ -1,5 +1,7 @@
+using Andy.Cmd.Parameter;
 using FluentAssertions;
 using NUnit.Framework;
+using System.Reflection;
 
 namespace Andy.FlacHash.Application.Audio
 {
@@ -16,6 +18,26 @@ namespace Andy.FlacHash.Application.Audio
 
             act.Should().Throw<ConfigurationException>()
                 .WithMessage("*DecoderInfoOutputMaxSizeKb*", "the user has to be told which setting to fix");
+        }
+
+        /// <summary>
+        /// Checks that the range on the setting agrees with what ProcessRunnerFactory accepts.
+        /// </summary>
+        [Test]
+        public void The_SettingsRange_Must_Match_WhatTheFactoryAccepts()
+        {
+            var range = typeof(ApplicationSettings).GetProperty(nameof(ApplicationSettings.DecoderInfoOutputMaxSizeKb))!
+                .GetCustomAttribute<ValueRangeAttribute>();
+
+            range.Should().NotBeNull();
+            foreach (var value in new[] { range!.Min - 1, range.Min, range.Max, range.Max + 1 })
+            {
+                bool accepted;
+                try { ProcessRunnerFactory.ToErrorOutputBytes(value); accepted = true; }
+                catch (ConfigurationException) { accepted = false; }
+
+                range.IsInRange(value).Should().Be(accepted, $"for {value}");
+            }
         }
 
         [Test]

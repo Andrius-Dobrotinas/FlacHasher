@@ -16,9 +16,10 @@ namespace Andy.Cmd.Parameter
             Description = description;
         }
 
-        public ParameterDescriptionAttribute(string description)
+        /// <param name="description">With <paramref name="args"/>, a <see cref="string.Format(string, object[])"/> format. An attribute argument can't be an interpolated string with int constants in it, but it can take them as separate arguments</param>
+        public ParameterDescriptionAttribute(string description, params object[] args)
         {
-            Description = description;
+            Description = args.Length > 0 ? string.Format(description, args) : description;
         }
 
         public static string GetDescription<T>(Expression<Func<T, object>> propertySelector)
